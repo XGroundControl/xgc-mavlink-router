@@ -1,0 +1,42 @@
+schema: xgc2.product.v1
+id: xgc-mavlink-router
+name: XGC MAVLink Router
+version: 3.0.0-17
+kind: toolchain-apt
+summary: XGC fork of mavlink-router packaged as a native Debian executable for Ubuntu
+  20.04, 22.04, and 24.04.
+apt:
+  distribution: focal,jammy,noble
+  install:
+  - xgc-mavlink-router
+  packages:
+  - xgc-mavlink-router
+  depends:
+  - libc6
+  - libgcc-s1
+  - libstdc++6
+  - systemd
+usage:
+  install: 'sudo apt update
+
+    sudo apt install xgc-mavlink-router
+
+    '
+  smoke_test: 'command -v mavlink-routerd
+
+    mavlink-routerd --version
+
+    '
+release:
+  repository: XGroundControl/xgc-mavlink-router
+  ci_workflow: ci.yml
+  workflow: release.yml
+  ref: main
+  apt_versions:
+    focal: 3.0.0-17+focal
+    jammy: 3.0.0-17+jammy
+    noble: 3.0.0-17+noble
+ownership:
+  paths:
+  - /usr/bin/mavlink-routerd
+  - /lib/systemd/system/mavlink-router.service

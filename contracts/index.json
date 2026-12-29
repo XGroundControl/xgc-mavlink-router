@@ -1,0 +1,14 @@
+{
+  "schema": "xgc.interfaces.v1",
+  "owner": "xgc-mavlink-router",
+  "provides": [
+    {
+      "id": "mavlink.router",
+      "major": 1,
+      "definition": "src/main.cpp",
+      "test": ".xgc2/scripts/check_installed_package.sh",
+      "artifact": "xgc-mavlink-router"
+    }
+  ],
+  "consumes": []
+}
