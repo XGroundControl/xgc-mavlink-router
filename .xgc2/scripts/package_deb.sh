@@ -103,7 +103,8 @@ Section: net
 Priority: optional
 Architecture: ${ARCH}
 Maintainer: XGroundControl Maintainers <apt@xgroundcontrol.com>
-Depends: libc6, libgcc-s1, libstdc++6, systemd
+Depends: libc6, libgcc-s1, libstdc++6
+Suggests: systemd
 Provides: mavlink-router
 Conflicts: mavlink-router, xgc2-mavlink-router
 Replaces: xgc2-mavlink-router

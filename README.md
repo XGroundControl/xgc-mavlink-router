@@ -14,7 +14,7 @@ sudo apt install xgc-mavlink-router
 mavlink-routerd --version
 ~~~
 
-The package supplies the executable and a systemd unit. Review your own
+The executable runs directly. The optional unit requires systemd. Review your own
 configuration before enabling the service. Existing operator configuration
 belongs in /etc/mavlink-router.
 

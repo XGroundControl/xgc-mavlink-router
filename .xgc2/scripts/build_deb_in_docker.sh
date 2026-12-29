@@ -69,22 +69,23 @@ bash "$SCRIPT_DIR/export_source.sh" "$snapshot"
 docker pull "$DOCKER_IMAGE"
 docker run --rm --network none --user "$(id -u):$(id -g)" \
   --cap-drop ALL --security-opt no-new-privileges -e HOME=/tmp \
-  -e SOURCE_DATE_EPOCH -e PACKAGE_DISTRIBUTION \
+  -e SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" -e PACKAGE_DISTRIBUTION="$PACKAGE_DISTRIBUTION" \
   -v "$snapshot:/source:ro" -v "$OUTPUT_DIR:/out" \
   "$DOCKER_IMAGE" bash /source/.xgc2/scripts/build_native.sh /out
 
 if [[ "${INSTALL_CHECK}" == "true" ]]; then
-  docker run --rm \
+  docker run --rm --network none \
     -e DEBIAN_FRONTEND=noninteractive \
     -v "$snapshot:/workspace/mavlink-router:ro" \
     -v "${OUTPUT_DIR}:/workspace/out:ro" \
     "${DOCKER_IMAGE}" \
     bash -lc '
       set -euo pipefail
-      apt-get -o Acquire::Retries=3 update
-      apt-get install -y --no-remove --no-install-recommends \
+      mkdir -p /tmp/sources /tmp/lists/partial
+      apt-get -o Dir::Etc::sourcelist=/dev/null -o Dir::Etc::sourceparts=/tmp/sources \
+        -o Dir::State::lists=/tmp/lists install -y --no-remove --no-install-recommends \
         /workspace/out/xgc-mavlink-router_*.deb
-      /workspace/mavlink-router/.xgc2/scripts/check_installed_package.sh
+      /workspace/mavlink-router/.xgc2/scripts/check_installed_package.sh --loopback
     '
 fi
 
