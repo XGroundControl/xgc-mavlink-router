@@ -1,0 +1,18 @@
+MAVLink Router
+
+Upstream source: https://github.com/mavlink-router/mavlink-router
+The source retains its original notices, including:
+  Copyright (C) 2016  Intel Corporation. All rights reserved.
+  Copyright (C) 2017  Intel Corporation. All rights reserved.
+  Copyright (C) 2021  Lucas De Marchi <lucas.de.marchi@gmail.com>
+  Copyright (C) 2021  MAVLink Router Contributors. All rights reserved.
+  Copyright (C) 2023 Petrosilius <petrosilius@searchwing.org>
+See the original source headers and LICENSE for scope and terms.
+
+The XGC fork adds per-endpoint outgoing MAVLink message-rate limits and tests,
+an explicit standard-header include, product version reporting, and Debian
+packaging and checks. These changes do not alter the upstream licence terms.
+
+Generated MAVLink C headers come from https://github.com/mavlink/c_library_v2
+at the source tree's recorded gitlink. Debian packages include the upstream
+generated-code portion of MAVLink COPYING verbatim as MAVLink-COPYING.

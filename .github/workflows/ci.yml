@@ -1,0 +1,132 @@
+name: ci
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  formatting-check:
+    name: formatting-check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check C and C++ formatting
+        run: |
+          set -euo pipefail
+          docker run --rm --network none \
+            -v "$GITHUB_WORKSPACE:/workspace/source:ro" \
+            -w /workspace/source \
+            ghcr.io/xgc-team/xgc2-images/xgc2-build-jammy-dev:1.0.0@sha256:e55e8ec7adf1429e8c7bff8c5ea3ed27e24870b8d72acf01bde76628547b74d6 \
+            bash -lc '
+              set -euo pipefail
+              mapfile -d "" sources < <(
+                find src -type f \
+                  \( -name "*.c" -o -name "*.cc" -o -name "*.cpp" \
+                     -o -name "*.h" -o -name "*.hh" -o -name "*.hpp" \) \
+                  -print0 | sort -z
+              )
+              test "${#sources[@]}" -gt 0
+              clang-format --dry-run --Werror "${sources[@]}"
+            '
+  build:
+    name: debs-${{ matrix.distro }}-${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: focal
+            ubuntu_version: "20.04"
+            arch: amd64
+            runner: ubuntu-latest
+          - distro: focal
+            ubuntu_version: "20.04"
+            arch: arm64
+            runner: ubuntu-24.04-arm
+          - distro: jammy
+            ubuntu_version: "22.04"
+            arch: amd64
+            runner: ubuntu-latest
+          - distro: jammy
+            ubuntu_version: "22.04"
+            arch: arm64
+            runner: ubuntu-24.04-arm
+          - distro: noble
+            ubuntu_version: "24.04"
+            arch: amd64
+            runner: ubuntu-latest
+          - distro: noble
+            ubuntu_version: "24.04"
+            arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          submodules: true
+          fetch-depth: 1
+      - name: Build and install-check deb package in Docker
+        run: |
+          set -euo pipefail
+          test "$(dpkg --print-architecture)" = "${{ matrix.arch }}"
+          install -d "$GITHUB_WORKSPACE/.ci/build-manifests"
+          .xgc2/scripts/build_deb_in_docker.sh \
+            --ubuntu-version "${{ matrix.ubuntu_version }}" \
+            --work-dir "$RUNNER_TEMP/mavlink-router-${{ matrix.distro }}-${{ matrix.arch }}" \
+            --output-dir "$GITHUB_WORKSPACE/debs"
+
+      - name: Create trusted build manifest
+        run: |
+          product_version="$(awk -F': *' '/^version:/ {print $2; exit}' .xgc2/product.yml)"
+          python3 .xgc2/scripts/xgc2_artifact_manifest.py build \
+            --deb-dir debs \
+            --output-dir .ci/build-manifests \
+            --product xgc-mavlink-router \
+            --product-version "$product_version" \
+            --distribution "${{ matrix.distro }}" \
+            --architecture "${{ matrix.arch }}" \
+            --source-sha "$GITHUB_SHA" \
+            --ci-run-id "$GITHUB_RUN_ID" \
+            --ci-workflow "$GITHUB_WORKFLOW" \
+            --ci-workflow-ref "$GITHUB_WORKFLOW_REF"
+
+          python3 .xgc2/scripts/xgc2_artifact_manifest.py verify-build \
+            --artifact-dir . \
+            --deb-output-dir "$RUNNER_TEMP/verified-debs" \
+            --manifest-output-dir "$RUNNER_TEMP/verified-manifests" \
+            --product xgc-mavlink-router \
+            --product-version "$(awk -F': *' '/^version:/ {print $2; exit}' .xgc2/product.yml)" \
+            --distribution "${{ matrix.distro }}" \
+            --architecture "${{ matrix.arch }}" \
+            --source-sha "$GITHUB_SHA" \
+            --ci-run-id "$GITHUB_RUN_ID"
+
+      - name: Upload deb artifact
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: xgc-mavlink-router-${{ matrix.distro }}-${{ matrix.arch }}
+          path: |
+            debs/*.deb
+            .ci/build-manifests/*.json
+          retention-days: 14
+          if-no-files-found: error
+          include-hidden-files: true
